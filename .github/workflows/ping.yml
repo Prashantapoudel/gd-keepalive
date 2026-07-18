@@ -1,0 +1,27 @@
+name: Keep Ghar Dahilo warm
+
+# Render's free tier sleeps a service after ~15 min without traffic; the next
+# visitor then waits ~50s for a cold start. This ping keeps the instance warm so
+# real visitors always get a fast first load.
+#
+# This lives in its own PUBLIC repo on purpose: GitHub Actions minutes are
+# unlimited for public repos, so a 10-minute cron costs $0 forever. (In a
+# private repo the same cron would burn ~4,300 min/month vs a 2,000 free quota.)
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the public stats endpoint
+        run: |
+          started=$(date +%s)
+          code=$(curl -s -o /tmp/body -w '%{http_code}' --max-time 75 --retry 2 --retry-delay 5 \
+            https://ghar-dahilo.onrender.com/api/public/stats)
+          took=$(( $(date +%s) - started ))
+          echo "HTTP $code in ${took}s: $(cat /tmp/body)"
+          [ "$code" = "200" ]
